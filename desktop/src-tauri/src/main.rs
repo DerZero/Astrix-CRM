@@ -1,57 +1,32 @@
-// ═══════════════════════════════════════════════════════════════
-// Astrix-CRM Desktop — главный файл
-// desktop/src-tauri/src/main.rs
-//
-// Запускает FastAPI как подпроцесс и открывает WebView на localhost:8000
-// ═══════════════════════════════════════════════════════════════
-
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::process::{Child, Command};
+use std::sync::Mutex;
 use std::env;
 use std::path::PathBuf;
 use std::time::Duration;
 use tauri::Manager;
 
-// ─────────────────────────────────────────────────────────────
-// Структура для хранения состояния приложения
-// ─────────────────────────────────────────────────────────────
 struct AppState {
-    backend_process: Option<Child>,
+    backend_process: Mutex<Option<Child>>,
 }
 
-// ─────────────────────────────────────────────────────────────
-// Запуск FastAPI backend
-// ─────────────────────────────────────────────────────────────
 fn start_backend() -> Result<Child, String> {
-    // Определяем путь к backend/
     let exe_path = env::current_exe().map_err(|e| e.to_string())?;
     let exe_dir = exe_path.parent().ok_or("Cannot get exe directory")?;
     
-    // В dev-режиме backend находится в ../../backend
-    // В prod-режиме — рядом с exe (будет скопирован при сборке)
     let backend_dir = if cfg!(debug_assertions) {
-        // Dev: desktop/src-tauri/../../backend
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(|p| p.parent())
             .map(|p| p.join("backend"))
             .ok_or("Cannot find backend directory")?
     } else {
-        // Prod: рядом с exe
         exe_dir.join("backend")
     };
     
-    println!("🚀 Запускаем backend из: {:?}", backend_dir);
+    println!("[INFO] Starting backend from: {:?}", backend_dir);
     
-    // Определяем Python-команду
-    let python_cmd = if cfg!(target_os = "windows") {
-        "python"
-    } else {
-        "python3"
-    };
-    
-    // Активируем venv и запускаем uvicorn
     let venv_python = if cfg!(target_os = "windows") {
         backend_dir.join(".venv").join("Scripts").join("python.exe")
     } else {
@@ -60,13 +35,14 @@ fn start_backend() -> Result<Child, String> {
     
     let python_path = if venv_python.exists() {
         venv_python.to_string_lossy().to_string()
+    } else if cfg!(target_os = "windows") {
+        "python".to_string()
     } else {
-        python_cmd.to_string()
+        "python3".to_string()
     };
     
-    println!("🐍 Используем Python: {}", python_path);
+    println!("[INFO] Using Python: {}", python_path);
     
-    // Запускаем uvicorn
     let child = Command::new(&python_path)
         .arg("-m")
         .arg("uvicorn")
@@ -79,90 +55,81 @@ fn start_backend() -> Result<Child, String> {
         .spawn()
         .map_err(|e| format!("Failed to start backend: {}", e))?;
     
-    println!("✅ Backend запущен (PID: {})", child.id());
+    println!("[INFO] Backend started (PID: {})", child.id());
     
     Ok(child)
 }
 
-// ─────────────────────────────────────────────────────────────
-// Ожидание готовности backend
-// ─────────────────────────────────────────────────────────────
 async fn wait_for_backend() -> Result<(), String> {
     let client = reqwest::Client::new();
     let url = "http://127.0.0.1:8000/health";
     
-    println!("⏳ Ожидаем готовности backend...");
+    println!("[INFO] Waiting for backend to be ready...");
     
     for i in 1..=30 {
         tokio::time::sleep(Duration::from_secs(1)).await;
         
         match client.get(url).send().await {
             Ok(response) if response.status().is_success() => {
-                println!("✅ Backend готов! (попытка {})", i);
+                println!("[INFO] Backend is ready! (attempt {})", i);
                 return Ok(());
             }
             _ => {
                 if i % 5 == 0 {
-                    println!("⏳ Ещё ждём... (попытка {})", i);
+                    println!("[INFO] Still waiting... (attempt {})", i);
                 }
             }
         }
     }
     
-    Err("Backend не ответил за 30 секунд".to_string())
+    Err("Backend did not respond within 30 seconds".to_string())
 }
 
-// ─────────────────────────────────────────────────────────────
-// Главный вход
-// ─────────────────────────────────────────────────────────────
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
-    println!("🎨 Запускаем Astrix CRM Desktop...");
+    println!("[INFO] Starting Astrix CRM Desktop...");
     
-    // Запускаем backend
     let backend_process = match start_backend() {
         Ok(child) => Some(child),
         Err(e) => {
-            eprintln!("❌ Ошибка запуска backend: {}", e);
-            eprintln!("💡 Убедитесь, что:");
-            eprintln!("   1. Python 3.12+ установлен");
-            eprintln!("   2. backend/.venv создан и зависимости установлены");
-            eprintln!("   3. Docker запущен (postgres + redis)");
+            eprintln!("[ERROR] Failed to start backend: {}", e);
             return Err(e.into());
         }
     };
     
-    // Ожидаем готовности backend
     if let Err(e) = wait_for_backend().await {
-        eprintln!("❌ {}", e);
+        eprintln!("[ERROR] {}", e);
         if let Some(mut child) = backend_process {
             let _ = child.kill();
         }
         return Err(e.into());
     }
     
-    // Запускаем Tauri
     tauri::Builder::default()
-        .manage(AppState { backend_process })
+        .manage(AppState {
+            backend_process: Mutex::new(backend_process),
+        })
         .setup(|app| {
-            println!("🌐 Открываем WebView на http://localhost:8000");
+            println!("[INFO] Opening WebView at http://localhost:8000");
             
-            // Получаем главное окно и загружаем URL
             let window = app.get_webview_window("main");
             if let Some(window) = window {
-                let _ = window.navigate("http://localhost:8000".parse().unwrap());
+                let url = "http://localhost:8000".parse().unwrap();
+                let _ = window.navigate(url);
             }
             
             Ok(())
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::Destroyed = event {
-                println!("🛑 Окно закрыто, останавливаем backend...");
+                println!("[INFO] Window closed, stopping backend...");
                 
                 let state = window.state::<AppState>();
-                if let Some(mut child) = state.backend_process.lock().unwrap().take() {
-                    let _ = child.kill();
-                    println!("✅ Backend остановлен");
+                if let Ok(mut guard) = state.backend_process.lock() {
+                    if let Some(mut child) = guard.take() {
+                        let _ = child.kill();
+                        println!("[INFO] Backend stopped");
+                    }
                 }
             }
         })
