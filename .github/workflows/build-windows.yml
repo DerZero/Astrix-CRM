@@ -1,9 +1,9 @@
 name: 🚀 Build Windows Executable (.exe)
 
 on:
-  workflow_dispatch: # Позволяет запускать вручную из вкладки Actions
+  workflow_dispatch:
   release:
-    types: [published] # Автоматический запуск при создании нового Release
+    types: [published]
 
 jobs:
   build-tauri:
@@ -11,71 +11,48 @@ jobs:
     runs-on: windows-latest
     
     steps:
-      # 1. Получение кода из репозитория
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Установка Rust
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: x86_64-pc-windows-msvc
 
-      # 3. Установка Python 3.12
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
           cache: 'pip'
 
-      # 4. Сборка Rust-модуля (PyO3) и извлечение .pyd из wheel
       - name: Build Rust PyO3 Module
         run: |
           python -m pip install --upgrade pip
           pip install maturin
-          
           cd rust_modules
           maturin build --release
-          
-          # maturin создает .whl файл. Найдем его и извлечем .pyd
           $wheel = Get-ChildItem -Path "target/wheels/*.whl" | Select-Object -First 1
-          Write-Host "📦 Найден wheel: $($wheel.Name)"
-          
-          # Распаковываем wheel (это обычный zip-архив)
           Expand-Archive -Path $wheel.FullName -DestinationPath "temp_extract" -Force
-          
-          # Находим .pyd файл внутри распакованной папки
           $pyd = Get-ChildItem -Path "temp_extract" -Filter "*.pyd" -Recurse | Select-Object -First 1
-          Write-Host "🦀 Найден модуль: $($pyd.Name)"
-          
-          # Создаем папку назначения и копируем туда .pyd
           New-Item -ItemType Directory -Force -Path "../backend/app/rust_bin"
           Copy-Item -Path $pyd.FullName -Destination "../backend/app/rust_bin/astrix_rust.pyd" -Force
-          
-          # Убираем временные файлы
           Remove-Item -Path "temp_extract" -Recurse -Force
           cd ..
 
-      # 5. Подготовка папки backend для бандла Tauri
       - name: Prepare backend for Tauri bundle
         run: |
-          # Копируем backend внутрь папки desktop, чтобы Tauri мог его упаковать
           Copy-Item -Path "backend" -Destination "desktop/backend" -Recurse -Force
-          
-          # Удаляем лишнее, чтобы уменьшить размер .exe
           Remove-Item -Path "desktop/backend/.venv" -Recurse -Force -ErrorAction SilentlyContinue
           Get-ChildItem -Path "desktop/backend" -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
-      # 6. Установка зависимостей Tauri и сборка приложения
-      - name: Build Tauri App
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          projectPath: ./desktop
-          args: --verbose
+      - name: Install Tauri CLI v2
+        run: npm install -g @tauri-apps/cli@2
 
-      # 7. Загрузка артефактов (чтобы скачать .exe вручную, если это не Release)
+      - name: Build Tauri App
+        run: |
+          cd desktop
+          npx tauri build --verbose
+
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
