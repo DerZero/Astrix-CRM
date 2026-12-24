@@ -33,6 +33,17 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+<<<<<<< HEAD
+=======
+    "linux": {
+      "deb": {
+        "depends": []
+      }
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15"
+    },
+>>>>>>> 23f935e (🔧 Fix tauri.conf.json: remove deprecated bundleMediaFrameworks for Tauri v2)
     "windows": {
       "certificateThumbprint": null,
       "digestAlgorithm": "sha256",
