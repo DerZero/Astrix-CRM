@@ -5,6 +5,9 @@
 ### Гибридная CRM-система нового поколения
 #### Python 3.12+ + Rust (PyO3) + FastAPI + PostgreSQL
 
+[![Скачать для Windows](https://img.shields.io/badge/Скачать_для_Windows-.exe-2D9F2D?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/DerZero/Astrix-CRM/blob/main/releases/Windows/Astrix-CRM_0.1.0_x64-setup.exe)
+
+
 [![GitHub Repo](https://img.shields.io/badge/GitHub-DerZero/Astrix--CRM-blue?logo=github)](https://github.com/DerZero/Astrix-CRM)
 [![Python](https://img.shields.io/badge/Python-3.12%20|%203.13%20|%203.14-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![Rust](https://img.shields.io/badge/Rust-1.75%2B-orange?logo=rust&logoColor=white)](https://www.rust-lang.org/)
