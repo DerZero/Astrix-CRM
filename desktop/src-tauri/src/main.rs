@@ -125,12 +125,16 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 println!("[INFO] Window closed, stopping backend...");
                 
                 let state = window.state::<AppState>();
+                
+                // ИСПРАВЛЕНИЕ: Добавлена точка с запятой в конце блока, 
+                // чтобы временный объект Result был уничтожен до того, как state выйдет из области видимости.
                 if let Ok(mut guard) = state.backend_process.lock() {
                     if let Some(mut child) = guard.take() {
                         let _ = child.kill();
                         println!("[INFO] Backend stopped");
                     }
-                }
+                }; // <--- ВОТ ЭТА ТОЧКА С ЗАПЯТОЙ СПАСАЕТ СБОРКУ
+                
             }
         })
         .run(tauri::generate_context!())
