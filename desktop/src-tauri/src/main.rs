@@ -3,7 +3,7 @@
 use std::process::{Child, Command};
 use std::sync::Mutex;
 use std::env;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tauri::Manager;
 
@@ -61,22 +61,22 @@ fn find_python() -> String {
     }
 }
 
-fn get_backend_dir(exe_dir: &PathBuf) -> PathBuf {
-    // Приоритет 1: Рядом с бинарником (для AppImage: /tmp/.mount_.../usr/bin/backend)
+fn get_backend_dir(exe_dir: &Path) -> PathBuf {
+    // Приоритет 1: Рядом с бинарником
     let next_to_exe = exe_dir.join("backend");
     if next_to_exe.exists() {
         println!("[INFO] Found backend next to exe: {:?}", next_to_exe);
         return next_to_exe;
     }
 
-    // Приоритет 2: В Resources (для AppImage: /tmp/.mount_.../Resources/backend)
+    // Приоритет 2: В Resources (AppImage)
     let resources = exe_dir.join("../Resources/backend");
     if resources.exists() {
         println!("[INFO] Found backend in Resources: {:?}", resources);
         return resources;
     }
 
-    // Приоритет 3: Относительно CARGO_MANIFEST_DIR (для dev-режима)
+    // Приоритет 3: Dev-режим
     if cfg!(debug_assertions) {
         let dev_backend = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -89,7 +89,7 @@ fn get_backend_dir(exe_dir: &PathBuf) -> PathBuf {
         }
     }
 
-    // Приоритет 4: Относительно текущей директории
+    // Приоритет 4: Текущая директория
     let current = std::env::current_dir().unwrap_or_default().join("backend");
     if current.exists() {
         println!("[INFO] Found backend in current dir: {:?}", current);
