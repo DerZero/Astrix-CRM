@@ -47,19 +47,15 @@ jobs:
           cd rust_modules
           maturin build --release
           
-          # На Linux maturin создаёт .so файл внутри wheel
           WHEEL=$(ls target/wheels/*.whl | head -1)
           echo "Found wheel: $WHEEL"
           
-          # Извлекаем .so из wheel
           mkdir -p /tmp/wheel_extract
           unzip -o "$WHEEL" -d /tmp/wheel_extract
           
-          # Находим .so файл
           SOFILE=$(find /tmp/wheel_extract -name "*.so" | head -1)
           echo "Found .so: $SOFILE"
           
-          # Копируем в backend
           mkdir -p ../backend/app/rust_bin
           cp "$SOFILE" ../backend/app/rust_bin/astrix_rust.so
           ls -lh ../backend/app/rust_bin/
@@ -67,16 +63,15 @@ jobs:
 
       - name: Prepare backend for Tauri bundle
         run: |
-          # Копируем backend в desktop (Tauri упакует его через resources)
-          cp -r backend desktop/backend
-          # Удаляем только venv и кэш (оставляем код и requirements)
-          rm -rf desktop/backend/.venv
-          find desktop/backend -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
-          find desktop/backend -type d -name ".pytest_cache" -exec rm -rf {} + 2>/dev/null || true
-          # Показываем, что упаковываем
+          # Копируем backend в desktop/src-tauri/resources/backend для упаковки
+          mkdir -p desktop/src-tauri/resources/backend
+          cp -r backend/* desktop/src-tauri/resources/backend/
+          rm -rf desktop/src-tauri/resources/backend/.venv
+          find desktop/src-tauri/resources/backend -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+          
           echo "=== Backend contents ==="
-          ls -la desktop/backend/
-          du -sh desktop/backend/
+          ls -la desktop/src-tauri/resources/backend/
+          du -sh desktop/src-tauri/resources/backend/
 
       - name: Install Tauri CLI v2
         run: npm install -g @tauri-apps/cli@2

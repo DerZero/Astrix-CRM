@@ -33,7 +33,7 @@
       "icons/256x256.png"
     ],
     "resources": [
-      "../backend/**/*"
+      "../../backend/**/*"
     ],
     "linux": {
       "deb": {
