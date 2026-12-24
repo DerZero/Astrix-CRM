@@ -11,37 +11,119 @@ struct AppState {
     backend_process: Mutex<Option<Child>>,
 }
 
-fn start_backend() -> Result<Child, String> {
-    let exe_path = env::current_exe().map_err(|e| e.to_string())?;
-    let exe_dir = exe_path.parent().ok_or("Cannot get exe directory")?;
+/// Ищет исполняемый файл Python в системе
+fn find_python() -> String {
+    // 1. Сначала ищем в venv внутри ресурсов (для разработки)
+    let exe_path = env::current_exe().unwrap_or_default();
+    let exe_dir = exe_path.parent().unwrap_or(&PathBuf::from("."));
     
+    // Путь к backend внутри AppImage: <exe_dir>/../Resources/backend (macOS)
+    // или <exe_dir>/backend (Linux/Windows в dev-режиме)
     let backend_dir = if cfg!(debug_assertions) {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
             .and_then(|p| p.parent())
             .map(|p| p.join("backend"))
-            .ok_or("Cannot find backend directory")?
+            .unwrap_or_else(|| PathBuf::from("backend"))
+    } else if cfg!(target_os = "macos") {
+        exe_dir.join("../Resources/backend")
     } else {
-        exe_dir.join("backend")
+        // Linux (AppImage) и Windows: backend рядом с exe или в resources
+        let resources_backend = exe_dir.join("backend");
+        if resources_backend.exists() {
+            resources_backend
+        } else {
+            exe_dir.join("../Resources/backend")
+        }
     };
     
-    println!("[INFO] Starting backend from: {:?}", backend_dir);
-    
+    // 2. Проверяем venv внутри backend
     let venv_python = if cfg!(target_os = "windows") {
         backend_dir.join(".venv").join("Scripts").join("python.exe")
     } else {
         backend_dir.join(".venv").join("bin").join("python")
     };
     
-    let python_path = if venv_python.exists() {
-        venv_python.to_string_lossy().to_string()
-    } else if cfg!(target_os = "windows") {
+    if venv_python.exists() {
+        println!("[INFO] Using venv Python: {:?}", venv_python);
+        return venv_python.to_string_lossy().to_string();
+    }
+    
+    // 3. Ищем системный python3 по абсолютным путям (для AppImage)
+    let system_paths = if cfg!(target_os = "windows") {
+        vec![
+            "python",
+            "python3",
+            "C:\\Python312\\python.exe",
+            "C:\\Python313\\python.exe",
+            "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+        ]
+    } else {
+        vec![
+            "python3",
+            "/usr/bin/python3",
+            "/usr/local/bin/python3",
+            "/usr/bin/python3.12",
+            "/usr/local/bin/python3.12",
+            "/usr/bin/python3.11",
+            "/usr/local/bin/python3.11",
+        ]
+    };
+    
+    for path in &system_paths {
+        let result = Command::new(path)
+            .arg("--version")
+            .output();
+        if let Ok(output) = result {
+            if output.status.success() {
+                let version = String::from_utf8_lossy(&output.stdout);
+                println!("[INFO] Found Python at {}: {}", path, version.trim());
+                return path.to_string();
+            }
+        }
+    }
+    
+    // 4. Fallback
+    if cfg!(target_os = "windows") {
         "python".to_string()
     } else {
         "python3".to_string()
-    };
+    }
+}
+
+fn get_backend_dir() -> PathBuf {
+    let exe_path = env::current_exe().unwrap_or_default();
+    let exe_dir = exe_path.parent().unwrap_or(&PathBuf::from("."));
     
+    if cfg!(debug_assertions) {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(|p| p.parent())
+            .map(|p| p.join("backend"))
+            .unwrap_or_else(|| PathBuf::from("backend"))
+    } else if cfg!(target_os = "macos") {
+        exe_dir.join("../Resources/backend")
+    } else {
+        let resources_backend = exe_dir.join("backend");
+        if resources_backend.exists() {
+            resources_backend
+        } else {
+            exe_dir.join("../Resources/backend")
+        }
+    }
+}
+
+fn start_backend() -> Result<Child, String> {
+    let backend_dir = get_backend_dir();
+    let python_path = find_python();
+    
+    println!("[INFO] Backend directory: {:?}", backend_dir);
     println!("[INFO] Using Python: {}", python_path);
+    
+    // Проверяем, что backend существует
+    if !backend_dir.exists() {
+        return Err(format!("Backend directory not found: {:?}", backend_dir));
+    }
     
     let child = Command::new(&python_path)
         .arg("-m")
@@ -52,8 +134,9 @@ fn start_backend() -> Result<Child, String> {
         .arg("--port")
         .arg("8000")
         .current_dir(&backend_dir)
+        .env("PYTHONPATH", backend_dir.to_string_lossy().to_string())
         .spawn()
-        .map_err(|e| format!("Failed to start backend: {}", e))?;
+        .map_err(|e| format!("Failed to start backend with '{}': {}", python_path, e))?;
     
     println!("[INFO] Backend started (PID: {})", child.id());
     
@@ -93,6 +176,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         Ok(child) => Some(child),
         Err(e) => {
             eprintln!("[ERROR] Failed to start backend: {}", e);
+            eprintln!("[HINT] Make sure Python 3.12+ is installed on your system");
             return Err(e.into());
         }
     };
@@ -124,8 +208,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let tauri::WindowEvent::Destroyed = event {
                 println!("[INFO] Window closed, stopping backend...");
                 
-                // === ИСПРАВЛЕНИЕ: Прямой unwrap и явный drop ===
-                // Это полностью устраняет путаницу borrow checker с временными объектами Result
                 let state = window.state::<AppState>();
                 let mut guard = state.backend_process.lock().unwrap();
                 
@@ -134,7 +216,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                     println!("[INFO] Backend stopped");
                 }
                 
-                // Явно освобождаем блокировку и состояние
                 drop(guard);
                 drop(state);
             }
