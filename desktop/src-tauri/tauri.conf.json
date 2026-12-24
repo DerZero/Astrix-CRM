@@ -5,9 +5,7 @@
   "identifier": "com.astrix.crm",
   "build": {
     "frontendDist": "../dist",
-    "devUrl": "http://localhost:8000",
-    "beforeDevCommand": "",
-    "beforeBuildCommand": ""
+    "devUrl": "http://localhost:8000"
   },
   "app": {
     "windows": [
@@ -16,7 +14,6 @@
         "width": 1400,
         "height": 900,
         "resizable": true,
-        "fullscreen": false,
         "center": true,
         "minWidth": 800,
         "minHeight": 600
@@ -36,17 +33,6 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "linux": {
-      "deb": {
-        "depends": []
-      },
-      "appimage": {
-        "bundleMediaFrameworks": false
-      }
-    },
-    "macOS": {
-      "minimumSystemVersion": "10.15"
-    },
     "windows": {
       "certificateThumbprint": null,
       "digestAlgorithm": "sha256",
