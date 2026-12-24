@@ -124,17 +124,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             if let tauri::WindowEvent::Destroyed = event {
                 println!("[INFO] Window closed, stopping backend...");
                 
+                // === ИСПРАВЛЕНИЕ: Прямой unwrap и явный drop ===
+                // Это полностью устраняет путаницу borrow checker с временными объектами Result
                 let state = window.state::<AppState>();
+                let mut guard = state.backend_process.lock().unwrap();
                 
-                // ИСПРАВЛЕНИЕ: Добавлена точка с запятой в конце блока, 
-                // чтобы временный объект Result был уничтожен до того, как state выйдет из области видимости.
-                if let Ok(mut guard) = state.backend_process.lock() {
-                    if let Some(mut child) = guard.take() {
-                        let _ = child.kill();
-                        println!("[INFO] Backend stopped");
-                    }
-                }; // <--- ВОТ ЭТА ТОЧКА С ЗАПЯТОЙ СПАСАЕТ СБОРКУ
+                if let Some(mut child) = guard.take() {
+                    let _ = child.kill();
+                    println!("[INFO] Backend stopped");
+                }
                 
+                // Явно освобождаем блокировку и состояние
+                drop(guard);
+                drop(state);
             }
         })
         .run(tauri::generate_context!())
