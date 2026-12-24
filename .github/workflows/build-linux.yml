@@ -20,7 +20,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            webkit2gtk-4.1-dev \
+            libwebkit2gtk-4.1-dev \
             libayatana-appindicator3-dev \
             librsvg2-dev \
             patchelf \
@@ -40,22 +40,12 @@ jobs:
           python-version: '3.12'
           cache: 'pip'
 
-      - name: Ensure PNG icons exist (Safety Check)
+      - name: DEBUG — list icons
         run: |
-          pip install Pillow --quiet
-          python3 -c "
-          import os
-          from PIL import Image
-          icons_dir = 'desktop/src-tauri/icons'
-          for size in [32, 128, 256]:
-              path = f'{icons_dir}/{size}x{size}.png'
-              if not os.path.exists(path) or os.path.getsize(path) < 100:
-                  img = Image.new('RGBA', (size, size), (102, 126, 234, 255))
-                  img.save(path)
-                  print(f'Generated {size}x{size}.png')
-              else:
-                  print(f'{size}x{size}.png exists')
-          "
+          echo "=== Contents of desktop/src-tauri/icons ==="
+          ls -la desktop/src-tauri/icons/
+          echo "=== File sizes ==="
+          find desktop/src-tauri/icons -type f -exec stat -c "%n %s bytes" {} \;
 
       - name: Build Rust PyO3 Module
         run: |
@@ -63,7 +53,14 @@ jobs:
           pip install maturin
           cd rust_modules
           maturin build --release
-          cp target/release/libastrix_rust.so ../backend/app/rust_bin/astrix_rust.so
+          mkdir -p ../backend/app/rust_bin
+          cp target/wheels/*.whl /tmp/ 2>/dev/null || true
+          # Извлекаем .so из wheel
+          WHEEL=$(ls target/wheels/*.whl | head -1)
+          cd target/wheels && unzip -o "$WHEEL" -d extracted && cd ../..
+          SOFILE=$(find target/wheels/extracted -name "*.so" | head -1)
+          cp "$SOFILE" ../backend/app/rust_bin/astrix_rust.so
+          ls -lh ../backend/app/rust_bin/
           cd ..
 
       - name: Prepare backend for Tauri bundle
@@ -78,7 +75,7 @@ jobs:
       - name: Build Tauri App
         run: |
           cd desktop
-          npx tauri build --verbose
+          npx tauri build --bundles nsis --verbose
 
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
