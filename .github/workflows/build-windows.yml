@@ -13,6 +13,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          lfs: true # На случай, если иконка была закоммичена через Git LFS
 
       - name: Install Rust stable
         uses: dtolnay/rust-toolchain@stable
@@ -25,10 +27,26 @@ jobs:
           python-version: '3.12'
           cache: 'pip'
 
-      - name: Generate icon.ico
+      - name: Ensure valid icon.ico (Safety Check)
         run: |
-          pip install Pillow
-          python -c "from PIL import Image; img = Image.new('RGBA', (256, 256), (102, 126, 234, 255)); img.save('desktop/src-tauri/icons/icon.ico', format='ICO')"
+          $iconPath = "desktop/src-tauri/icons/icon.ico"
+          if (Test-Path $iconPath) {
+            $file = Get-Item $iconPath
+            Write-Host "Found icon.ico. Size: $($file.Length) bytes"
+            if ($file.Length -lt 1000) {
+              Write-Host "Warning: File is too small (likely Git LFS pointer or corrupted). Regenerating..."
+              pip install Pillow --quiet
+              python -c "from PIL import Image; img = Image.new('RGBA', (256, 256), (102, 126, 234, 255)); img.save('$iconPath', format='ICO')"
+              Write-Host "Icon regenerated successfully."
+            } else {
+              Write-Host "Icon is valid and ready for Tauri build."
+            }
+          } else {
+            Write-Host "Icon not found. Generating fallback..."
+            New-Item -ItemType Directory -Force -Path "desktop/src-tauri/icons"
+            pip install Pillow --quiet
+            python -c "from PIL import Image; img = Image.new('RGBA', (256, 256), (102, 126, 234, 255)); img.save('$iconPath', format='ICO')"
+          }
 
       - name: Build Rust PyO3 Module
         run: |
