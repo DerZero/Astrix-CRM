@@ -1,0 +1,51 @@
+# VCS
+.git
+.gitignore
+
+# Документация (не нужна в образе)
+README.md
+LICENSE
+*.md
+
+# IDE
+.vscode
+.idea
+*.swp
+
+# Python-кэш и venv
+__pycache__
+*.pyc
+*.pyo
+.venv
+venv
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Rust — НЕ копируем target/ в образ backend (он и так не собирается там)
+target/
+Cargo.lock.bak
+
+# Скомпилированные бинарники Rust (кроме rust_bin/)
+*.so
+*.dylib
+*.dll
+!backend/app/rust_bin/
+
+# Docker-файлы (избегаем рекурсии)
+docker-compose*.yml
+Dockerfile*
+.dockerignore
+
+# Env-файлы
+.env
+.env.*
+
+# Тесты (в prod-образ не кладём)
+tests/
+**/test_*.py
+**/*_test.py
+
+# OS
+.DS_Store
+Thumbs.db

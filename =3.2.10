@@ -1,0 +1,10 @@
+Collecting psycopg[binary]
+  Downloading psycopg-3.3.11-py3-none-any.whl.metadata (4.3 kB)
+Collecting psycopg-binary==3.3.11 (from psycopg[binary])
+  Downloading psycopg_binary-3.3.11-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.7 kB)
+Downloading psycopg-3.3.11-py3-none-any.whl (229 kB)
+Downloading psycopg_binary-3.3.11-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (3.9 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.9/3.9 MB 8.5 MB/s  0:00:00
+Installing collected packages: psycopg-binary, psycopg
+
+Successfully installed psycopg-3.3.11 psycopg-binary-3.3.11

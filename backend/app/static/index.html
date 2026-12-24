@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Astrix CRM — Настройки системы</title>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎛 Настройки системы</h1>
+            <div class="user-info" id="userInfo">
+                <span id="userEmail">Загрузка...</span>
+                <button onclick="logout()" class="btn btn-secondary">Выйти</button>
+            </div>
+        </header>
+
+        <!-- Форма логина -->
+        <div id="loginForm" class="login-form">
+            <h2>Вход в систему</h2>
+            <form onsubmit="login(event)">
+                <div class="form-group">
+                    <label>Email:</label>
+                    <input type="email" id="loginEmail" required>
+                </div>
+                <div class="form-group">
+                    <label>Пароль:</label>
+                    <input type="password" id="loginPassword" required>
+                </div>
+                <button type="submit" class="btn btn-primary">Войти</button>
+                <p id="loginError" class="error"></p>
+            </form>
+        </div>
+
+        <!-- Dashboard (скрыт до логина) -->
+        <div id="dashboard" class="dashboard" style="display: none;">
+            <nav class="tabs">
+                <button class="tab active" onclick="showTab('general')">Общие</button>
+                <button class="tab" onclick="showTab('crm')">CRM</button>
+                <button class="tab" onclick="showTab('notifications')">Уведомления</button>
+                <button class="tab" onclick="showTab('api')">API-ключи</button>
+                <button class="tab" onclick="showTab('security')">Безопасность</button>
+                <button class="tab danger" onclick="showTab('reset')">🔥 Сброс</button>
+            </nav>
+
+            <div class="content">
+                <!-- Общие настройки -->
+                <div id="tab-general" class="tab-content active">
+                    <h2>Общие настройки</h2>
+                    <div class="form-group">
+                        <label>Название компании:</label>
+                        <input type="text" id="company_name" maxlength="100">
+                    </div>
+                    <div class="form-group">
+                        <label>Email компании:</label>
+                        <input type="email" id="company_email">
+                    </div>
+                    <div class="form-group">
+                        <label>Часовой пояс:</label>
+                        <input type="text" id="timezone" placeholder="UTC, Europe/Moscow, etc.">
+                    </div>
+                    <div class="form-group">
+                        <label>Язык интерфейса:</label>
+                        <select id="locale">
+                            <option value="ru">Русский</option>
+                            <option value="en">English</option>
+                            <option value="es">Español</option>
+                            <option value="de">Deutsch</option>
+                            <option value="fr">Français</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Валюта по умолчанию:</label>
+                        <select id="default_currency">
+                            <option value="USD">USD ($)</option>
+                            <option value="EUR">EUR (€)</option>
+                            <option value="RUB">RUB (₽)</option>
+                            <option value="GBP">GBP (£)</option>
+                            <option value="CNY">CNY (¥)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Формат даты:</label>
+                        <select id="date_format">
+                            <option value="YYYY-MM-DD">YYYY-MM-DD</option>
+                            <option value="DD.MM.YYYY">DD.MM.YYYY</option>
+                            <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Формат времени:</label>
+                        <select id="time_format">
+                            <option value="24h">24 часа</option>
+                            <option value="12h">12 часов (AM/PM)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- CRM настройки -->
+                <div id="tab-crm" class="tab-content">
+                    <h2>Настройки CRM</h2>
+                    <div class="form-group">
+                        <label>Название воронки по умолчанию:</label>
+                        <input type="text" id="default_funnel_name">
+                    </div>
+                    <div class="form-group">
+                        <label>Источник лида по умолчанию:</label>
+                        <input type="text" id="default_lead_source">
+                    </div>
+                    <div class="form-group">
+                        <label>Макс. лидов на пользователя:</label>
+                        <input type="number" id="max_leads_per_user" min="1" max="100000">
+                    </div>
+                    <div class="form-group">
+                        <label>Макс. сделок на пользователя:</label>
+                        <input type="number" id="max_deals_per_user" min="1" max="100000">
+                    </div>
+                </div>
+
+                <!-- Уведомления -->
+                <div id="tab-notifications" class="tab-content">
+                    <h2>Настройки уведомлений</h2>
+                    <div class="form-group checkbox">
+                        <label>
+                            <input type="checkbox" id="email_notifications_enabled">
+                            Включить email-уведомления
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label>SMTP хост:</label>
+                        <input type="text" id="smtp_host" placeholder="smtp.gmail.com">
+                    </div>
+                    <div class="form-group">
+                        <label>SMTP порт:</label>
+                        <input type="number" id="smtp_port" min="1" max="65535">
+                    </div>
+                    <div class="form-group">
+                        <label>SMTP пользователь:</label>
+                        <input type="text" id="smtp_user">
+                    </div>
+                    <div class="form-group">
+                        <label>SMTP пароль:</label>
+                        <input type="password" id="smtp_password">
+                    </div>
+                    <div class="form-group checkbox">
+                        <label>
+                            <input type="checkbox" id="smtp_use_tls">
+                            Использовать TLS
+                        </label>
+                    </div>
+                </div>
+
+                <!-- API-ключи -->
+                <div id="tab-api" class="tab-content">
+                    <h2>API-ключи внешних сервисов</h2>
+                    <p class="hint">Введите API-ключи для интеграции с внешними сервисами. Ключи хранятся в зашифрованном виде.</p>
+                    <div class="form-group">
+                        <label>Telegram Bot Token:</label>
+                        <input type="text" id="telegram_bot_token" placeholder="123456:ABC-DEF...">
+                    </div>
+                    <div class="form-group">
+                        <label>OpenAI API Key:</label>
+                        <input type="password" id="openai_api_key" placeholder="sk-...">
+                    </div>
+                    <div class="form-group">
+                        <label>Stripe Secret Key:</label>
+                        <input type="password" id="stripe_secret_key" placeholder="sk_test_...">
+                    </div>
+                    <div class="form-group">
+                        <label>Google Maps API Key:</label>
+                        <input type="text" id="google_maps_api_key">
+                    </div>
+                    <div class="form-group">
+                        <label>Custom Webhook URL:</label>
+                        <input type="url" id="custom_webhook_url" placeholder="https://...">
+                    </div>
+                </div>
+
+                <!-- Безопасность -->
+                <div id="tab-security" class="tab-content">
+                    <h2>Настройки безопасности</h2>
+                    <div class="form-group">
+                        <label>Таймаут сессии (минуты):</label>
+                        <input type="number" id="session_timeout_minutes" min="5" max="1440">
+                    </div>
+                    <div class="form-group checkbox">
+                        <label>
+                            <input type="checkbox" id="require_2fa">
+                            Требовать двухфакторную аутентификацию
+                        </label>
+                    </div>
+                    <div class="form-group">
+                        <label>Тема интерфейса:</label>
+                        <select id="theme">
+                            <option value="light">Светлая</option>
+                            <option value="dark">Тёмная</option>
+                            <option value="auto">Авто (системная)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Элементов на странице:</label>
+                        <input type="number" id="items_per_page" min="10" max="100">
+                    </div>
+                    <div class="form-group checkbox">
+                        <label>
+                            <input type="checkbox" id="rust_validation_enabled">
+                            Включить Rust-валидацию
+                        </label>
+                    </div>
+                    <div class="form-group checkbox">
+                        <label>
+                            <input type="checkbox" id="redis_cache_enabled">
+                            Включить Redis-кэш
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Factory Reset -->
+                <div id="tab-reset" class="tab-content">
+                    <h2 class="danger">🔥 Сброс настроек до заводских</h2>
+                    <div class="warning-box">
+                        <h3>⚠️ ВНИМАНИЕ!</h3>
+                        <p>Это действие <strong>необратимо</strong>. Все текущие настройки будут заменены на заводские значения.</p>
+                        <p>API-ключи, SMTP-настройки, темы — всё будет сброшено.</p>
+                    </div>
+                    <form onsubmit="factoryReset(event)">
+                        <div class="form-group checkbox">
+                            <label>
+                                <input type="checkbox" id="resetConfirm" required>
+                                Я понимаю, что это действие необратимо
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label>Для подтверждения введите <strong>RESET</strong>:</label>
+                            <input type="text" id="resetConfirmText" pattern="^RESET$" required>
+                        </div>
+                        <button type="submit" class="btn btn-danger">🔥 СБРОСИТЬ ВСЕ НАСТРОЙКИ</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Кнопка сохранения -->
+            <div class="save-bar">
+                <button onclick="saveSettings()" class="btn btn-primary btn-large">💾 Сохранить изменения</button>
+                <span id="saveStatus" class="status"></span>
+            </div>
+        </div>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

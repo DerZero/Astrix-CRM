@@ -1,0 +1,30 @@
+# ═══════════════════════════════════════════════════════════════
+# Astrix-CRM — maturin-конфиг
+# pyproject.toml
+# ═══════════════════════════════════════════════════════════════
+
+[build-system]
+requires = ["maturin>=1.16,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "astrix_rust"
+version = "0.1.0"
+description = "Rust-ускоритель для Astrix-CRM"
+requires-python = ">=3.12"
+authors = [
+    { name = "Boss", email = "boss@astrix-crm.local" }
+]
+classifiers = [
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Rust",
+]
+
+[tool.maturin]
+module-name = "astrix_rust"
+features = ["pyo3/extension-module", "pyo3/abi3-py312"]
+# python-source удалён, так как пока нет Python-файлов в rust_modules/
+strip = true
+bindings = "pyo3"

@@ -1,0 +1,37 @@
+# ═══════════════════════════════════════════════════════════════
+# Astrix-CRM — Rust-модуль (PyO3)
+# Cargo.toml
+# ═══════════════════════════════════════════════════════════════
+
+[package]
+name = "astrix_rust"
+version = "0.1.0"
+edition = "2021"
+description = "Rust-ускоритель для Astrix-CRM: валидация, воронки, пакетная обработка"
+authors = ["Boss <boss@astrix-crm.local>"]
+rust-version = "1.75"
+license = "Proprietary"
+
+[lib]
+name = "astrix_rust"
+crate-type = ["cdylib"]
+
+[dependencies]
+# PyO3 0.24 — стабильная поддержка Python 3.12, 3.13, 3.14
+# abi3-py312 + FORWARD_COMPATIBILITY=1 → работает на 3.12+
+pyo3 = { version = "0.24", features = ["extension-module", "abi3-py312"] }
+
+regex = "1.11"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+panic = "abort"
+
+[profile.dev]
+opt-level = 1
