@@ -25,6 +25,11 @@ jobs:
           python-version: '3.12'
           cache: 'pip'
 
+      - name: Generate icon.ico
+        run: |
+          pip install Pillow
+          python -c "from PIL import Image; img = Image.new('RGBA', (256, 256), (102, 126, 234, 255)); img.save('desktop/src-tauri/icons/icon.ico', format='ICO')"
+
       - name: Build Rust PyO3 Module
         run: |
           python -m pip install --upgrade pip
