@@ -1,0 +1,89 @@
+name: 🐧 Build Linux AppImage
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+jobs:
+  build-tauri:
+    name: Build Linux AppImage
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            webkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            patchelf \
+            libgtk-3-dev \
+            libssl-dev \
+            libjavascriptcoregtk-4.1-dev \
+            libsoup-3.0-dev
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Ensure PNG icons exist (Safety Check)
+        run: |
+          pip install Pillow --quiet
+          python3 -c "
+          import os
+          from PIL import Image
+          icons_dir = 'desktop/src-tauri/icons'
+          for size in [32, 128, 256]:
+              path = f'{icons_dir}/{size}x{size}.png'
+              if not os.path.exists(path) or os.path.getsize(path) < 100:
+                  img = Image.new('RGBA', (size, size), (102, 126, 234, 255))
+                  img.save(path)
+                  print(f'Generated {size}x{size}.png')
+              else:
+                  print(f'{size}x{size}.png exists')
+          "
+
+      - name: Build Rust PyO3 Module
+        run: |
+          python -m pip install --upgrade pip
+          pip install maturin
+          cd rust_modules
+          maturin build --release
+          cp target/release/libastrix_rust.so ../backend/app/rust_bin/astrix_rust.so
+          cd ..
+
+      - name: Prepare backend for Tauri bundle
+        run: |
+          cp -r backend desktop/backend
+          rm -rf desktop/backend/.venv
+          find desktop/backend -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+
+      - name: Install Tauri CLI v2
+        run: npm install -g @tauri-apps/cli@2
+
+      - name: Build Tauri App
+        run: |
+          cd desktop
+          npx tauri build --verbose
+
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Astrix-CRM-Linux-Build
+          path: |
+            desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+            desktop/src-tauri/target/release/bundle/deb/*.deb
