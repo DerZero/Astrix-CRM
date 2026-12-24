@@ -13,12 +13,10 @@ struct AppState {
 
 /// Ищет исполняемый файл Python в системе
 fn find_python() -> String {
-    // 1. Сначала ищем в venv внутри ресурсов (для разработки)
     let exe_path = env::current_exe().unwrap_or_default();
-    let exe_dir = exe_path.parent().unwrap_or(&PathBuf::from("."));
+    let default_path = PathBuf::from(".");
+    let exe_dir = exe_path.parent().unwrap_or(&default_path);
     
-    // Путь к backend внутри AppImage: <exe_dir>/../Resources/backend (macOS)
-    // или <exe_dir>/backend (Linux/Windows в dev-режиме)
     let backend_dir = if cfg!(debug_assertions) {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .parent()
@@ -28,7 +26,6 @@ fn find_python() -> String {
     } else if cfg!(target_os = "macos") {
         exe_dir.join("../Resources/backend")
     } else {
-        // Linux (AppImage) и Windows: backend рядом с exe или в resources
         let resources_backend = exe_dir.join("backend");
         if resources_backend.exists() {
             resources_backend
@@ -37,7 +34,6 @@ fn find_python() -> String {
         }
     };
     
-    // 2. Проверяем venv внутри backend
     let venv_python = if cfg!(target_os = "windows") {
         backend_dir.join(".venv").join("Scripts").join("python.exe")
     } else {
@@ -49,14 +45,12 @@ fn find_python() -> String {
         return venv_python.to_string_lossy().to_string();
     }
     
-    // 3. Ищем системный python3 по абсолютным путям (для AppImage)
     let system_paths = if cfg!(target_os = "windows") {
         vec![
             "python",
             "python3",
             "C:\\Python312\\python.exe",
             "C:\\Python313\\python.exe",
-            "C:\\Users\\runneradmin\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
         ]
     } else {
         vec![
@@ -83,7 +77,6 @@ fn find_python() -> String {
         }
     }
     
-    // 4. Fallback
     if cfg!(target_os = "windows") {
         "python".to_string()
     } else {
@@ -93,7 +86,8 @@ fn find_python() -> String {
 
 fn get_backend_dir() -> PathBuf {
     let exe_path = env::current_exe().unwrap_or_default();
-    let exe_dir = exe_path.parent().unwrap_or(&PathBuf::from("."));
+    let default_path = PathBuf::from(".");
+    let exe_dir = exe_path.parent().unwrap_or(&default_path);
     
     if cfg!(debug_assertions) {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -120,7 +114,6 @@ fn start_backend() -> Result<Child, String> {
     println!("[INFO] Backend directory: {:?}", backend_dir);
     println!("[INFO] Using Python: {}", python_path);
     
-    // Проверяем, что backend существует
     if !backend_dir.exists() {
         return Err(format!("Backend directory not found: {:?}", backend_dir));
     }
